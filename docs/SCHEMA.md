@@ -206,12 +206,13 @@ CREATE TABLE raw_entries (
     project_path TEXT,
     timestamp TEXT NOT NULL,
     entry_json TEXT NOT NULL,          -- Full original JSONL entry
+    entry_hash BLOB NOT NULL,          -- SHA-256 of entry_json, for deduplication
     ingested_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(session_id, timestamp, entry_json)
+    UNIQUE(session_id, timestamp, entry_hash)
 )
 ```
 
-**Design note**: The UNIQUE constraint on `entry_json` ensures exact deduplication. While this means large JSON values are compared, SQLite handles this efficiently and it avoids hash collision edge cases.
+**Design note**: The UNIQUE constraint covers a hash rather than `entry_json` itself. SQLite indexes store their columns in full, so constraining the JSON kept a second copy of every entry (Issue #111).
 
 ### raw_bus_events
 
@@ -325,6 +326,7 @@ Sync triggers maintain index consistency:
 | 13 | add_raw_entries_table | Raw JSONL storage for future re-parsing (Issue #93) |
 | 14 | add_project_aliases | Project alias table for renamed project matching (Issue #71) |
 | 15 | add_raw_bus_events_table | Raw event-bus JSON storage for future re-parsing (Issue #106) |
+| 16 | hash_raw_entries_dedup_key | Deduplicate `raw_entries` on a hash, halving its size after a `VACUUM` (Issue #111) |
 
 ---
 
