@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -1052,7 +1053,7 @@ class TestCorrelateGitWithSessions:
         Regression test for issue #34: TypeError when comparing timezone-aware and
         naive datetime objects.
         """
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime, timedelta
 
         from agent_session_analytics.ingest import correlate_git_with_sessions
         from agent_session_analytics.storage import Event, GitCommit
@@ -1087,7 +1088,7 @@ class TestCorrelateGitWithSessions:
 
         # Git commit with timezone-aware timestamp (typical of git log output)
         commit_time = session_start + timedelta(minutes=10)
-        commit_time_aware = commit_time.replace(tzinfo=timezone.utc)
+        commit_time_aware = commit_time.replace(tzinfo=UTC)
 
         commit = GitCommit(
             sha="f" * 40,

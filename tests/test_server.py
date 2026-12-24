@@ -41,7 +41,7 @@ from agent_session_analytics.server import (
 def test_get_status():
     """Test that get_status returns expected fields."""
     # FastMCP wraps functions - access the underlying fn
-    result = get_status.fn()
+    result = get_status()
     assert result["status"] == "ok"
     assert "version" in result
     assert "db_path" in result
@@ -51,7 +51,7 @@ def test_get_status():
 
 def test_ingest_logs():
     """Test that ingest_logs runs and returns stats."""
-    result = ingest_logs.fn(days=1)
+    result = ingest_logs(days=1)
     assert result["status"] == "ok"
     assert "files_found" in result
     assert "events_added" in result
@@ -60,7 +60,7 @@ def test_ingest_logs():
 
 def test_get_tool_frequency():
     """Test that get_tool_frequency returns tool counts."""
-    result = get_tool_frequency.fn(days=7)
+    result = get_tool_frequency(days=7)
     assert result["status"] == "ok"
     assert "days" in result
     assert "total_tool_calls" in result
@@ -70,7 +70,7 @@ def test_get_tool_frequency():
 
 def test_get_session_events():
     """Test that get_session_events returns events."""
-    result = get_session_events.fn(limit=10)
+    result = get_session_events(limit=10)
     assert result["status"] == "ok"
     assert "start" in result
     assert "end" in result
@@ -80,7 +80,7 @@ def test_get_session_events():
 
 def test_list_sessions():
     """Test that list_sessions returns session info."""
-    result = list_sessions.fn(days=7)
+    result = list_sessions(days=7)
     assert result["status"] == "ok"
     assert "days" in result
     assert "session_count" in result
@@ -90,7 +90,7 @@ def test_list_sessions():
 
 def test_get_token_usage():
     """Test that get_token_usage returns token breakdown."""
-    result = get_token_usage.fn(days=7, by="day")
+    result = get_token_usage(days=7, by="day")
     assert result["status"] == "ok"
     assert "days" in result
     assert "group_by" in result
@@ -100,7 +100,7 @@ def test_get_token_usage():
 
 def test_get_tool_sequences():
     """Test that get_tool_sequences returns sequence patterns."""
-    result = get_tool_sequences.fn(days=7, min_count=1, length=2)
+    result = get_tool_sequences(days=7, min_count=1, length=2)
     assert result["status"] == "ok"
     assert "days" in result
     assert "sequences" in result
@@ -109,7 +109,7 @@ def test_get_tool_sequences():
 
 def test_get_permission_gaps():
     """Test that get_permission_gaps returns gap analysis."""
-    result = get_permission_gaps.fn(days=7, min_count=1)
+    result = get_permission_gaps(days=7, min_count=1)
     assert result["status"] == "ok"
     assert "days" in result
     assert "gaps" in result
@@ -118,7 +118,7 @@ def test_get_permission_gaps():
 
 def test_get_insights():
     """Test that get_insights returns organized patterns."""
-    result = get_insights.fn(refresh=True, days=7)
+    result = get_insights(refresh=True, days=7)
     assert result["status"] == "ok"
     assert "tool_frequency" in result
     assert "sequences" in result
@@ -128,7 +128,7 @@ def test_get_insights():
 
 def test_search_messages():
     """Test that search_messages returns FTS results."""
-    result = search_messages.fn(query="test", limit=10)
+    result = search_messages(query="test", limit=10)
     assert result["status"] == "ok"
     assert "query" in result
     assert result["query"] == "test"
@@ -139,7 +139,7 @@ def test_search_messages():
 
 def test_sample_sequences():
     """Test that sample_sequences returns sequence samples with context."""
-    result = sample_sequences.fn(pattern="Read → Edit", limit=5, context_events=2, days=7)
+    result = sample_sequences(pattern="Read → Edit", limit=5, context_events=2, days=7)
     assert result["status"] == "ok"
     assert "pattern" in result
     assert "parsed_tools" in result
@@ -153,9 +153,7 @@ def test_sample_sequences():
 def test_sample_sequences_expand():
     """Test that sample_sequences respects expand parameter."""
     # Test with expand=True - should return expanded field set to True
-    result = sample_sequences.fn(
-        pattern="git → Edit", limit=5, context_events=2, days=7, expand=True
-    )
+    result = sample_sequences(pattern="git → Edit", limit=5, context_events=2, days=7, expand=True)
     assert result["status"] == "ok"
     assert result["expanded"] is True
     # Pattern may or may not match, but structure should be correct
@@ -165,7 +163,7 @@ def test_sample_sequences_expand():
 
 def test_get_session_messages():
     """Test that get_session_messages returns user messages."""
-    result = get_session_messages.fn(days=1, limit=10)
+    result = get_session_messages(days=1, limit=10)
     assert result["status"] == "ok"
     assert "hours" in result
     assert "journey" in result
@@ -174,7 +172,7 @@ def test_get_session_messages():
 
 def test_detect_parallel_sessions():
     """Test that detect_parallel_sessions finds overlapping sessions."""
-    result = detect_parallel_sessions.fn(days=1, min_overlap_minutes=5)
+    result = detect_parallel_sessions(days=1, min_overlap_minutes=5)
     assert result["status"] == "ok"
     assert "hours" in result
     assert "parallel_periods" in result
@@ -184,7 +182,7 @@ def test_detect_parallel_sessions():
 def test_find_related_sessions():
     """Test that find_related_sessions finds sessions sharing files/commands."""
     # This needs a session_id, but we may not have one - test with empty result
-    result = find_related_sessions.fn(session_id="nonexistent-session", method="files", days=7)
+    result = find_related_sessions(session_id="nonexistent-session", method="files", days=7)
     assert result["status"] == "ok"
     assert "session_id" in result
     assert "method" in result
@@ -194,7 +192,7 @@ def test_find_related_sessions():
 
 def test_analyze_failures():
     """Test that analyze_failures returns failure analysis."""
-    result = analyze_failures.fn(days=7, rework_window_minutes=10)
+    result = analyze_failures(days=7, rework_window_minutes=10)
     assert result["status"] == "ok"
     assert "days" in result
     assert "total_errors" in result
@@ -203,7 +201,7 @@ def test_analyze_failures():
 
 def test_classify_sessions():
     """Test that classify_sessions categorizes sessions."""
-    result = classify_sessions.fn(days=7)
+    result = classify_sessions(days=7)
     assert result["status"] == "ok"
     assert "days" in result
     assert "sessions" in result
@@ -212,7 +210,7 @@ def test_classify_sessions():
 
 def test_get_handoff_context():
     """Test that get_handoff_context returns session context."""
-    result = get_handoff_context.fn(session_id=None, days=0.17, limit=10)
+    result = get_handoff_context(session_id=None, days=0.17, limit=10)
     assert result["status"] == "ok"
     # Returns either session_id + recent_messages or error if no recent sessions
     assert "session_id" in result or "error" in result
@@ -220,7 +218,7 @@ def test_get_handoff_context():
 
 def test_analyze_trends():
     """Test that analyze_trends compares time periods."""
-    result = analyze_trends.fn(days=7, compare_to="previous")
+    result = analyze_trends(days=7, compare_to="previous")
     assert result["status"] == "ok"
     assert "days" in result
     assert "compare_to" in result
@@ -229,7 +227,7 @@ def test_analyze_trends():
 
 def test_ingest_git_history():
     """Test that ingest_git_history ingests git commits and auto-correlates."""
-    result = ingest_git_history.fn(repo_path=None, days=7)
+    result = ingest_git_history(repo_path=None, days=7)
     assert result["status"] == "ok"
     assert "commits_found" in result
     assert "commits_added" in result
@@ -240,7 +238,7 @@ def test_ingest_git_history():
 
 def test_get_session_signals():
     """Test that get_session_signals returns raw session metrics."""
-    result = get_session_signals.fn(days=7, min_count=1)
+    result = get_session_signals(days=7, min_count=1)
     assert result["status"] == "ok"
     assert "days" in result
     assert "sessions_analyzed" in result
@@ -250,7 +248,7 @@ def test_get_session_signals():
 
 def test_get_session_commits():
     """Test that get_session_commits returns commit associations."""
-    result = get_session_commits.fn(session_id=None, days=7)
+    result = get_session_commits(session_id=None, days=7)
     assert result["status"] == "ok"
     # Without session_id, returns session_count and sessions dict
     assert "session_count" in result
@@ -261,7 +259,7 @@ def test_get_session_commits():
 
 def test_get_file_activity():
     """Test that get_file_activity returns file read/write stats."""
-    result = get_file_activity.fn(days=7, limit=20, collapse_worktrees=False)
+    result = get_file_activity(days=7, limit=20, collapse_worktrees=False)
     assert result["status"] == "ok"
     assert "days" in result
     assert "file_count" in result
@@ -271,7 +269,7 @@ def test_get_file_activity():
 
 def test_get_projects():
     """Test that get_projects returns project activity."""
-    result = get_projects.fn(days=7)
+    result = get_projects(days=7)
     assert result["status"] == "ok"
     assert "days" in result
     assert "project_count" in result
@@ -281,7 +279,7 @@ def test_get_projects():
 
 def test_get_mcp_usage():
     """Test that get_mcp_usage returns MCP server/tool stats."""
-    result = get_mcp_usage.fn(days=7)
+    result = get_mcp_usage(days=7)
     assert result["status"] == "ok"
     assert "days" in result
     assert "total_mcp_calls" in result
@@ -294,7 +292,7 @@ def test_get_mcp_usage():
 
 def test_get_tool_sequences_limit():
     """Test that get_tool_sequences respects limit parameter."""
-    result = get_tool_sequences.fn(days=7, limit=5)
+    result = get_tool_sequences(days=7, limit=5)
     assert result["status"] == "ok"
     assert result["limit"] == 5
     assert "total_patterns" in result
@@ -303,7 +301,7 @@ def test_get_tool_sequences_limit():
 
 def test_get_compaction_events():
     """Test that get_compaction_events returns compaction data."""
-    result = get_compaction_events.fn(days=7, limit=10)
+    result = get_compaction_events(days=7, limit=10)
     assert result["status"] == "ok"
     assert result["limit"] == 10
     assert "total_compaction_count" in result
@@ -315,7 +313,7 @@ def test_get_compaction_events():
 
 def test_get_session_efficiency():
     """Test that get_session_efficiency returns efficiency metrics."""
-    result = get_session_efficiency.fn(days=7, limit=10)
+    result = get_session_efficiency(days=7, limit=10)
     assert result["status"] == "ok"
     assert result["limit"] == 10
     assert "session_count" in result
@@ -328,7 +326,7 @@ def test_get_session_efficiency():
 
 def test_analyze_trends_efficiency():
     """Test that analyze_trends includes efficiency metrics."""
-    result = analyze_trends.fn(days=7, compare_to="previous")
+    result = analyze_trends(days=7, compare_to="previous")
     assert result["status"] == "ok"
     assert "efficiency" in result
     efficiency = result["efficiency"]
@@ -347,7 +345,7 @@ def test_analyze_trends_efficiency():
 
 def test_classify_sessions_efficiency():
     """Test that classify_sessions includes efficiency metrics."""
-    result = classify_sessions.fn(days=7)
+    result = classify_sessions(days=7)
     assert result["status"] == "ok"
     assert "sessions" in result
     # Check that sessions have efficiency data (if any sessions exist)
@@ -367,7 +365,7 @@ def test_classify_sessions_efficiency():
 
 def test_get_compaction_events_aggregate():
     """Test that get_compaction_events aggregate mode returns session-level data."""
-    result = get_compaction_events.fn(days=7, limit=10, aggregate=True)
+    result = get_compaction_events(days=7, limit=10, aggregate=True)
     assert result["status"] == "ok"
     assert result["aggregate"] is True
     assert "total_compaction_count" in result
@@ -387,7 +385,7 @@ def test_get_compaction_events_aggregate():
 
 def test_get_error_details():
     """Test that get_error_details returns detailed error information."""
-    result = get_error_details.fn(days=7, limit=50)
+    result = get_error_details(days=7, limit=50)
     assert result["status"] == "ok"
     assert "days" in result
     assert "total_errors" in result
@@ -397,7 +395,7 @@ def test_get_error_details():
 
 def test_get_large_tool_results():
     """Test that get_large_tool_results returns large result information."""
-    result = get_large_tool_results.fn(days=7, min_size_kb=10, limit=50)
+    result = get_large_tool_results(days=7, min_size_kb=10, limit=50)
     assert result["status"] == "ok"
     assert "days" in result
     assert "min_size_kb" in result
@@ -410,7 +408,7 @@ def test_get_large_tool_results():
 
 def test_get_sync_status():
     """Test that get_sync_status returns latest timestamps per session."""
-    result = get_sync_status.fn(session_ids=None)
+    result = get_sync_status(session_ids=None)
     assert result["status"] == "ok"
     assert "sessions" in result
     assert isinstance(result["sessions"], dict)
@@ -418,7 +416,7 @@ def test_get_sync_status():
 
 def test_get_sync_status_with_filter():
     """Test that get_sync_status filters by session_ids."""
-    result = get_sync_status.fn(session_ids=["nonexistent-session"])
+    result = get_sync_status(session_ids=["nonexistent-session"])
     assert result["status"] == "ok"
     assert "sessions" in result
     # Nonexistent session should return empty
@@ -440,7 +438,7 @@ def test_upload_entries():
             "message": {"content": "test message"},
         }
     ]
-    result = upload_entries.fn(entries=test_entries, project_path="test-project")
+    result = upload_entries(entries=test_entries, project_path="test-project")
     assert result["status"] == "ok"
     assert "entries_received" in result
     assert result["entries_received"] == 1
@@ -453,7 +451,7 @@ def test_upload_entries():
 
 def test_upload_entries_empty():
     """Test that upload_entries handles empty list."""
-    result = upload_entries.fn(entries=[], project_path="test-project")
+    result = upload_entries(entries=[], project_path="test-project")
     assert result["status"] == "ok"
     assert result["entries_received"] == 0
     assert result["events_parsed"] == 0
@@ -461,7 +459,7 @@ def test_upload_entries_empty():
 
 def test_finalize_sync():
     """Test that finalize_sync updates session statistics."""
-    result = finalize_sync.fn()
+    result = finalize_sync()
     assert result["status"] == "ok"
     assert "sessions_updated" in result
     assert isinstance(result["sessions_updated"], int)
