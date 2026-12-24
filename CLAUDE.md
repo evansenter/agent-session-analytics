@@ -33,24 +33,25 @@ Follow these patterns consistently (aligned with agent-event-bus):
 
 ---
 
-## ⚠️ DATABASE PROTECTION
+## Database protection
 
 **The database at `~/.claude/contrib/agent-session-analytics/data.db` contains irreplaceable historical data.**
 
-### NEVER:
+### Never:
 - Delete the database file
 - `DROP TABLE` or `DELETE FROM` user data tables (only `patterns` is safe - it's re-computed)
 - Add "reset" or "clear all" functionality
 
 ### Before schema changes:
 ```bash
-cp ~/.claude/contrib/agent-session-analytics/data.db ~/.claude/contrib/agent-session-analytics/data.db.backup-$(date +%Y%m%d-%H%M%S)
+sqlite3 ~/.claude/contrib/agent-session-analytics/data.db ".backup $HOME/.claude/contrib/agent-session-analytics/data.db.backup-$(date +%Y%m%d-%H%M%S)"
 ```
+A plain `cp` can catch the file mid-write while the server is running.
 
 ### When adding new columns:
 1. **Always backup first** (see above)
 2. **Backfill existing data** when possible - new columns should be populated for historical records, not just future ingestion
-3. For backfill: either re-ingest from JSONL (`ingest_logs(force=True)` after clearing) or write UPDATE queries in the migration
+3. Backfill with UPDATE queries in the migration, reading the original entries from `raw_entries`. Never clear tables to re-ingest: Claude Code deletes old JSONL files, so older history exists only in this database. Events from before migration 13 may have no raw entry, so fall back to `events` columns and log how many rows stay unfilled
 
 ---
 
