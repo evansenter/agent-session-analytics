@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -177,7 +178,7 @@ DEFAULT_DB_PATH = Path.home() / ".claude" / "contrib" / "agent-session-analytics
 OLD_DB_PATH = Path.home() / ".claude" / "contrib" / "analytics" / "data.db"
 
 # Schema version for migrations
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 # Migration functions: dict of version -> (migration_name, migration_func)
 # Each migration upgrades FROM version-1 TO version
@@ -671,6 +672,64 @@ def migrate_v15(conn):
     logger.info("Created raw_bus_events table for storing unparsed event-bus entries")
 
 
+@migration(16, "hash_raw_entries_dedup_key")
+def migrate_v16(conn):
+    """Deduplicate raw_entries on a hash instead of the full JSON (Issue #111).
+
+    A UNIQUE constraint is an index, and an index stores its columns in full, so
+    having entry_json in it kept a second copy of every entry. SQLite can't drop a
+    constraint, so the table is rebuilt. The old table is only dropped once every
+    row is in the new one, and all of it is one transaction: any failure leaves
+    the original untouched.
+
+    The freed space stays inside the file until someone runs VACUUM, which can't
+    run in a transaction.
+    """
+    # sqlite3 doesn't open a transaction for DDL by itself
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+
+    # Already current: a fresh schema, or another process got here first
+    if "entry_hash" in {row[1] for row in conn.execute("PRAGMA table_info(raw_entries)")}:
+        return
+
+    conn.create_function("sha256", 1, lambda b: hashlib.sha256(b).digest(), deterministic=True)
+    conn.execute(
+        """
+        CREATE TABLE raw_entries_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            project_path TEXT,
+            timestamp TEXT NOT NULL,
+            entry_json TEXT NOT NULL,
+            entry_hash BLOB NOT NULL,
+            ingested_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(session_id, timestamp, entry_hash)
+        )
+        """
+    )
+    # Plain INSERT, not OR IGNORE: a row that doesn't fit must abort, not vanish
+    conn.execute(
+        """
+        INSERT INTO raw_entries_new
+            (id, session_id, project_path, timestamp, entry_json, entry_hash, ingested_at)
+        SELECT id, session_id, project_path, timestamp, entry_json,
+               sha256(CAST(entry_json AS BLOB)), ingested_at
+        FROM raw_entries ORDER BY id
+        """
+    )
+    before = conn.execute("SELECT COUNT(*) FROM raw_entries").fetchone()[0]
+    after = conn.execute("SELECT COUNT(*) FROM raw_entries_new").fetchone()[0]
+    if before != after:
+        raise RuntimeError(f"raw_entries rebuild copied {after} of {before} rows; not replacing it")
+
+    conn.execute("DROP TABLE raw_entries")
+    conn.execute("ALTER TABLE raw_entries_new RENAME TO raw_entries")
+    conn.execute("CREATE INDEX idx_raw_entries_session ON raw_entries(session_id)")
+    conn.execute("CREATE INDEX idx_raw_entries_timestamp ON raw_entries(timestamp)")
+    logger.info(f"Rebuilt raw_entries with a hashed dedup key ({after} rows); VACUUM to shrink")
+
+
 class SQLiteStorage:
     """SQLite-backed storage for session analytics."""
 
@@ -963,7 +1022,7 @@ class SQLiteStorage:
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_bus_events_repo ON bus_events(repo)")
 
-            # Raw entries table for storing unparsed JSONL (v13)
+            # Raw entries table for storing unparsed JSONL (v13, hashed dedup key v16)
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS raw_entries (
@@ -972,8 +1031,9 @@ class SQLiteStorage:
                     project_path TEXT,
                     timestamp TEXT NOT NULL,
                     entry_json TEXT NOT NULL,
+                    entry_hash BLOB NOT NULL,
                     ingested_at TEXT NOT NULL DEFAULT (datetime('now')),
-                    UNIQUE(session_id, timestamp, entry_json)
+                    UNIQUE(session_id, timestamp, entry_hash)
                 )
                 """
             )
@@ -1198,10 +1258,11 @@ class SQLiteStorage:
         with self._connect() as conn:
             cursor = conn.executemany(
                 """
-                INSERT OR IGNORE INTO raw_entries (session_id, project_path, timestamp, entry_json)
-                VALUES (?, ?, ?, ?)
+                INSERT OR IGNORE INTO raw_entries
+                    (session_id, project_path, timestamp, entry_json, entry_hash)
+                VALUES (?, ?, ?, ?, ?)
                 """,
-                entries,
+                [(*entry, hashlib.sha256(entry[3].encode()).digest()) for entry in entries],
             )
             return cursor.rowcount
 

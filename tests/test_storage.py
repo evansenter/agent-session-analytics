@@ -1,5 +1,7 @@
 """Tests for the SQLite storage layer."""
 
+import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta
 
 import pytest
@@ -10,6 +12,7 @@ from agent_session_analytics.storage import (
     IngestionState,
     Pattern,
     Session,
+    SQLiteStorage,
 )
 
 # Uses fixtures from conftest.py: storage, sample_event
@@ -1159,6 +1162,98 @@ class TestRawEntries:
         assert "timestamp" in columns
         assert "entry_json" in columns
         assert "ingested_at" in columns
+
+    def test_same_timestamp_different_content_is_kept(self, storage):
+        """The dedup key must still depend on the content."""
+        base = ("session-1", "test-project", "2025-01-01T12:00:00Z")
+        storage.add_raw_entries_batch([(*base, '{"n":1}'), (*base, '{"n":2}')])
+        assert storage.get_raw_entry_count() == 2
+
+
+class TestRawEntriesHashMigration:
+    """Tests for migration 16, which rebuilds raw_entries (Issue #111)."""
+
+    ROWS = [
+        (3, "s1", "proj", "2025-01-01T12:00:00Z", '{"n":1}', "2025-01-02 00:00:00"),
+        (7, "s1", None, "2025-01-01T12:00:00Z", '{"n":2}', "2025-01-03 00:00:00"),
+        (9, "s2", "proj", "2025-01-01T12:00:00Z", '{"text":"é ✓ 🦆"}', "2025-01-04 00:00:00"),
+    ]
+    COLUMNS = "id, session_id, project_path, timestamp, entry_json, ingested_at"
+
+    @pytest.fixture
+    def v15_db(self, tmp_path):
+        """A database as version 15 left it, with the JSON in the constraint."""
+        path = tmp_path / "v15.db"
+        SQLiteStorage(path)
+        with closing(sqlite3.connect(path)) as conn, conn:
+            conn.executescript("""
+                DROP TABLE raw_entries;
+                CREATE TABLE raw_entries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL,
+                    project_path TEXT,
+                    timestamp TEXT NOT NULL,
+                    entry_json TEXT NOT NULL,
+                    ingested_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    UNIQUE(session_id, timestamp, entry_json)
+                );
+                CREATE INDEX idx_raw_entries_session ON raw_entries(session_id);
+                CREATE INDEX idx_raw_entries_timestamp ON raw_entries(timestamp);
+                DELETE FROM schema_version;
+                INSERT INTO schema_version (version) VALUES (15);
+            """)
+            conn.executemany(
+                f"INSERT INTO raw_entries ({self.COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)", self.ROWS
+            )
+        return path
+
+    def _rows(self, path):
+        with closing(sqlite3.connect(path)) as conn:
+            return conn.execute(f"SELECT {self.COLUMNS} FROM raw_entries ORDER BY id").fetchall()
+
+    def test_keeps_every_row_and_still_dedups(self, v15_db):
+        storage = SQLiteStorage(v15_db)
+
+        assert self._rows(v15_db) == self.ROWS
+        # Same content as migrated rows, so the backfilled hashes must match new ones
+        assert storage.add_raw_entries_batch([row[1:5] for row in self.ROWS]) == 0
+        assert self._rows(v15_db) == self.ROWS
+
+    def test_matches_fresh_schema(self, v15_db, tmp_path):
+        SQLiteStorage(v15_db)
+        SQLiteStorage(tmp_path / "fresh.db")
+
+        def shape(path):
+            with closing(sqlite3.connect(path)) as conn:
+                columns = conn.execute("PRAGMA table_info(raw_entries)").fetchall()
+                indexes = {
+                    row[1]: [c[2] for c in conn.execute(f"PRAGMA index_info({row[1]})")]
+                    for row in conn.execute("PRAGMA index_list(raw_entries)")
+                }
+                return columns, indexes
+
+        assert shape(v15_db) == shape(tmp_path / "fresh.db")
+
+    def test_failure_leaves_the_original_untouched(self, v15_db, monkeypatch):
+        class Broken:
+            @staticmethod
+            def sha256(_):
+                raise ValueError("boom")
+
+        monkeypatch.setattr("agent_session_analytics.storage.hashlib", Broken)
+        with pytest.raises(sqlite3.OperationalError):
+            SQLiteStorage(v15_db)
+
+        assert self._rows(v15_db) == self.ROWS
+        with closing(sqlite3.connect(v15_db)) as conn:
+            assert conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] == 15
+            assert "raw_entries_new" not in {
+                r[0] for r in conn.execute("SELECT name FROM sqlite_master")
+            }
+
+        monkeypatch.undo()
+        SQLiteStorage(v15_db)
+        assert self._rows(v15_db) == self.ROWS
 
 
 # Issue #71: Project alias tests
