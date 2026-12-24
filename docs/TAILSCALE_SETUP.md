@@ -160,6 +160,10 @@ curl https://speck-vm:8081/mcp
 curl https://speck-vm.tailac7b3c.ts.net/agent-session-analytics/mcp
 ```
 
+### 421 Misdirected Request
+
+The server answers only to IP addresses, `localhost` and `*.ts.net` names, which stops web pages from reaching it through DNS rebinding. If you use another name, add it to `AGENT_SESSION_ANALYTICS_ALLOWED_HOSTS` in the server's environment and restart it.
+
 ### 406 Not Acceptable
 
 MCP requires specific Accept header:

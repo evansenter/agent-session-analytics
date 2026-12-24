@@ -9,10 +9,10 @@ logger = logging.getLogger("agent-session-analytics")
 
 
 def _hostname(raw_host: str) -> str:
-    """Strip the port from a Host header, including bracketed IPv6."""
+    """Strip the port, IPv6 brackets and any trailing dot from a Host header."""
     if raw_host.startswith("["):
         return raw_host[1:].split("]", 1)[0].lower()
-    return raw_host.rsplit(":", 1)[0].lower()
+    return raw_host.rsplit(":", 1)[0].lower().rstrip(".")
 
 
 class HostCheckMiddleware:
