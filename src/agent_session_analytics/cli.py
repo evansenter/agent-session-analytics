@@ -5,6 +5,7 @@ import json
 import sqlite3
 import statistics
 import time
+from datetime import UTC
 
 from agent_session_analytics.ingest import (
     correlate_git_with_sessions,
@@ -1688,11 +1689,10 @@ def cmd_push(args):
             server_latest = server_sessions.get(session_id)
             if server_latest:
                 # Parse server timestamp and filter
-                from datetime import timezone
 
                 server_ts = datetime.fromisoformat(server_latest.replace("Z", "+00:00"))
                 if server_ts.tzinfo is None:
-                    server_ts = server_ts.replace(tzinfo=timezone.utc)
+                    server_ts = server_ts.replace(tzinfo=UTC)
                 for project_path, entry in entries:
                     entry_ts_str = entry.get("timestamp")
                     if entry_ts_str:
@@ -1700,7 +1700,7 @@ def cmd_push(args):
                             entry_ts = datetime.fromisoformat(entry_ts_str.replace("Z", "+00:00"))
                             # Ensure both are timezone-aware for comparison
                             if entry_ts.tzinfo is None:
-                                entry_ts = entry_ts.replace(tzinfo=timezone.utc)
+                                entry_ts = entry_ts.replace(tzinfo=UTC)
                             if entry_ts > server_ts:
                                 entries_to_send.append((project_path, entry))
                         except ValueError:

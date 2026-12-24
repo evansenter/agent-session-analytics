@@ -1,6 +1,6 @@
 """Tests for the query implementations."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from agent_session_analytics.queries import (
     ensure_fresh_data,
@@ -1645,11 +1645,10 @@ class TestNormalizeDatetime:
 
     def test_utc_timezone_stripped(self):
         """Test that UTC timezone is stripped."""
-        from datetime import timezone
 
         from agent_session_analytics.queries import normalize_datetime
 
-        aware_dt = datetime(2024, 1, 15, 12, 30, 45, tzinfo=timezone.utc)
+        aware_dt = datetime(2024, 1, 15, 12, 30, 45, tzinfo=UTC)
         result = normalize_datetime(aware_dt)
 
         assert result.tzinfo is None
@@ -1685,12 +1684,11 @@ class TestNormalizeDatetime:
 
     def test_comparison_after_normalization(self):
         """Test that normalized datetimes can be compared safely."""
-        from datetime import timezone
 
         from agent_session_analytics.queries import normalize_datetime
 
         naive_dt = datetime(2024, 1, 15, 12, 30, 45)
-        aware_dt = datetime(2024, 1, 15, 12, 30, 45, tzinfo=timezone.utc)
+        aware_dt = datetime(2024, 1, 15, 12, 30, 45, tzinfo=UTC)
 
         # Direct comparison would raise TypeError
         # After normalization, comparison should work
