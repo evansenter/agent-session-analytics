@@ -29,7 +29,7 @@ Follow these patterns consistently (aligned with agent-event-bus):
 | LaunchAgent | `com.evansenter.agent-session-analytics.plist` |
 | systemd service | `agent-session-analytics.service` |
 
-**Environment variables**: `AGENT_SESSION_ANALYTICS_*` prefix (e.g., `_DB`, `_URL`, `_AUTH_DISABLED`)
+**Environment variables**: `AGENT_SESSION_ANALYTICS_*` prefix (e.g., `_DB`, `_URL`, `_AUTH_DISABLED`, `_ALLOWED_HOSTS`: extra names the server answers to besides IP addresses, `localhost` and `*.ts.net`)
 
 ---
 
