@@ -51,7 +51,7 @@ A plain `cp` can catch the file mid-write while the server is running.
 ### When adding new columns:
 1. **Always backup first** (see above)
 2. **Backfill existing data** when possible - new columns should be populated for historical records, not just future ingestion
-3. Backfill with UPDATE queries in the migration, reading the original entries from `raw_entries`. Never clear tables to re-ingest: Claude Code deletes old JSONL files, so older history exists only in this database
+3. Backfill with UPDATE queries in the migration, reading the original entries from `raw_entries`. Never clear tables to re-ingest: Claude Code deletes old JSONL files, so older history exists only in this database. Events from before migration 13 may have no raw entry, so fall back to `events` columns and log how many rows stay unfilled
 
 ---
 
