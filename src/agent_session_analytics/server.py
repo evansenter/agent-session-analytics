@@ -22,6 +22,7 @@ from fastmcp import FastMCP
 
 from agent_session_analytics import ingest, patterns, queries
 from agent_session_analytics.bus_ingest import ingest_bus_events as _ingest_bus_events
+from agent_session_analytics.host_check import HostCheckMiddleware
 from agent_session_analytics.storage import SQLiteStorage
 
 # Configure logging
@@ -954,6 +955,9 @@ def create_app():
         logger.info("Tailscale auth enabled - requests require identity headers")
     else:
         logger.warning("Tailscale auth DISABLED - all requests allowed")
+
+    # Outermost, and applied even with auth disabled
+    app = HostCheckMiddleware(app)
 
     return app
 

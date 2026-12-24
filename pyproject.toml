@@ -23,7 +23,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-    "fastmcp>=0.1.0",
+    "fastmcp>=2.0.0,<3",
     "uvicorn>=0.30.0",
 ]
 
